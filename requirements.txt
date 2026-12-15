@@ -1,0 +1,4 @@
+# 本项目默认零第三方依赖，仅需 Python 3.10+ 标准库（http.server + sqlite3 + csv）。
+# 只有 Excel（.xlsx/.xlsm）导入/导出需要 openpyxl；纯 CSV 场景可不安装。
+openpyxl>=3.1
+
