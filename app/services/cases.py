@@ -153,8 +153,15 @@ def update_case(ctx):
     if not db.query_one("SELECT 1 FROM cases WHERE id = ?", (case_id,)):
         raise ApiError("案件不存在", 404)
     body = ctx.json_body()
+    # 案件编号允许补录/更正（立案后才确定正式案号），需保证唯一
+    if "case_no" in body:
+        new_no = str(body.get("case_no") or "").strip()
+        if not new_no:
+            raise ApiError("案件编号不能为空")
+        if db.query_one("SELECT 1 FROM cases WHERE case_no = ? AND id <> ?", (new_no, case_id)):
+            raise ApiError("案件编号已存在")
     fields, params = [], []
-    for key in ("name", "case_type", "region", "handler", "status", "remark",
+    for key in ("name", "case_no", "case_type", "region", "handler", "status", "remark",
                 "source", "filed_at", "co_handler", "stage"):
         if key in body:
             fields.append(f"{key} = ?")
@@ -166,7 +173,7 @@ def update_case(ctx):
     params.append(case_id)
     db.execute(f"UPDATE cases SET {', '.join(fields)} WHERE id = ?", tuple(params))
     log(case_id, "修改案件信息", "、".join(sorted(k for k in body if k in (
-        "name", "case_type", "region", "handler", "status", "remark", "source",
+        "name", "case_no", "case_type", "region", "handler", "status", "remark", "source",
         "filed_at", "co_handler", "stage"))))
     row = db.query_one("SELECT * FROM cases WHERE id = ?", (case_id,))
     return {"item": _row_to_case(row)}
@@ -181,13 +188,30 @@ def delete_case(ctx):
     return {"ok": True}
 
 
-def _daily_series(case_id: int, limit_days: int = 120) -> list[dict]:
+def _daily_series(case_id: int, limit_days: int | None = 120) -> list[dict]:
     rows = db.query(
-        f"""SELECT substr(tx_time,1,10) AS d, COUNT(*) AS c, SUM(amount) AS s
+        f"""SELECT substr(tx_time,1,10) AS d, COUNT(*) AS c, SUM(amount) AS s,
+                   COALESCE(SUM(CASE WHEN {_IN} THEN amount ELSE 0 END),0) AS in_s,
+                   COALESCE(SUM(CASE WHEN {_OUT} THEN amount ELSE 0 END),0) AS out_s,
+                   COALESCE(SUM(CASE WHEN {_IN} THEN 1 ELSE 0 END),0) AS in_c,
+                   COALESCE(SUM(CASE WHEN {_OUT} THEN 1 ELSE 0 END),0) AS out_c
             FROM flows WHERE case_id = ? AND {ACTIVE} GROUP BY d ORDER BY d""",
         (case_id,),
     )
-    series = [{"day": r["d"], "count": r["c"], "amount": round(r["s"] or 0, 2)} for r in rows]
+    series = [
+        {
+            "day": r["d"],
+            "count": r["c"],
+            "in_count": r["in_c"],
+            "out_count": r["out_c"],
+            "amount": round(r["s"] or 0, 2),
+            "in_amount": round(r["in_s"] or 0, 2),
+            "out_amount": round(r["out_s"] or 0, 2),
+        }
+        for r in rows
+    ]
+    if limit_days is None:
+        return series
     return series[-limit_days:]
 
 
@@ -381,22 +405,32 @@ def workbench(ctx):
         "SELECT * FROM case_logs WHERE case_id=? ORDER BY id DESC LIMIT 15", (case_id,)
     )
     flag_rows = db.query(
-        """SELECT COALESCE(NULLIF(flag,''),'') AS flag, COUNT(*) c FROM flows
-           WHERE case_id=? AND COALESCE(excluded,0)=0 GROUP BY flag""",
+        """SELECT COALESCE(NULLIF(flag,''),'') AS flag, COUNT(*) AS c, COALESCE(SUM(amount),0) AS s
+           FROM flows WHERE case_id=? AND COALESCE(excluded,0)=0 GROUP BY flag""",
         (case_id,),
     )
-    flags = {r["flag"] or "none": r["c"] for r in flag_rows}
+    flags = {r["flag"] or "none": {"count": r["c"], "amount": round(r["s"], 2)} for r in flag_rows}
+    excluded = db.query_one(
+        "SELECT COUNT(*) AS c, COALESCE(SUM(amount),0) AS s FROM flows WHERE case_id=? AND COALESCE(excluded,0)=1",
+        (case_id,),
+    )
 
     return {
         "case": overview["case"],
         "metrics": overview["metrics"],
-        "daily": overview["daily"],
+        "daily": _daily_series(case_id, limit_days=None),
         "batches": batch_items,
         "subjects": subject_items,
         "subject_total": db.query_one("SELECT COUNT(*) c FROM subjects WHERE case_id=?", (case_id,))["c"],
         "subject_roles": role_counts,
         "logs": [dict(r) for r in logs],
         "flags": flags,
+        "excluded": {
+            "count": excluded["c"] if excluded else 0,
+            "amount": round(excluded["s"], 2) if excluded else 0,
+        },
+        "top_out": overview["top_out"],
+        "top_in": overview["top_in"],
         "meta": {
             "roles": constants.ROLES,
             "kinds": constants.KINDS,

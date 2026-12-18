@@ -189,7 +189,9 @@ def main():
     check(wb["subject_total"] == 3, "工作台返回主体统计")
     check(wb["batches"] and wb["batches"][0]["source_org"], "工作台返回调证批次")
     check(len(wb["logs"]) >= 5, "工作台返回最近操作")
-    check(wb["flags"].get("suspicious") == 2, f"工作台返回标记统计：{wb['flags']}")
+    check((wb["flags"].get("suspicious") or {}).get("count") == 2, f"工作台返回标记统计：{wb['flags']}")
+    check("top_in" in wb and "top_out" in wb, "工作台返回主要资金流向")
+    check("excluded" in wb and "count" in wb["excluded"], "工作台返回排除分析统计")
     check(wb["meta"]["roles"], "工作台返回角色字典")
 
     status, _ = request(f"/api/cases/{case_id}", "DELETE")

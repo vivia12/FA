@@ -93,7 +93,7 @@ a { color: var(--brand); text-decoration: none; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 .card + .card { margin-top: 14px; }
 .card-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
-.card-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.card-head h3 { margin: 0; font-size: 14px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-head .spacer { flex: 1; }
 .card-body { padding: 14px 16px; }
 .card-body.tight { padding: 0; }
@@ -139,11 +139,11 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; }
 
 /* ---------------- 指标 ---------------- */
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-.metric { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 13px 15px; box-shadow: var(--shadow); }
+.metric { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 13px 15px; box-shadow: var(--shadow); display: flex; flex-direction: column; }
 .metric .label { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 6px; }
 .metric .value { font-size: 21px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; letter-spacing: -.3px; }
 .metric .value.sm { font-size: 15px; margin-top: 7px; }
-.metric .hint { color: #93a1b5; font-size: 11px; margin-top: 2px; }
+.metric .hint { color: #93a1b5; font-size: 11px; margin-top: 2px; min-height: 16px; }
 .metric.accent { border-left: 3px solid var(--brand); }
 
 /* ---------------- 表格 ---------------- */
@@ -345,6 +345,21 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; }
 }
 .gnode.center .role-tag { background: rgba(255, 255, 255, .22); color: #fff; }
 .table-wrap .pill .mono { font-size: 11px; }
+
+/* ---------------- 工作台布局 ---------------- */
+.workbench { display: flex; flex-direction: column; gap: 14px; }
+.wb-item {
+  display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+  border: 1px solid #e9eef6; border-radius: 8px; cursor: pointer; background: #fff;
+  transition: background .12s, border-color .12s;
+}
+.wb-item:hover { background: #f7faff; border-color: #dbe6f7; }
+.wb-name { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-meta { font-size: 11px; color: #7d8ba1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-num { text-align: right; font-size: 11px; color: #7d8ba1; flex: 0 0 auto; }
+.wb-num b { display: block; font-weight: 600; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.wb-legend { display: flex; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
+.chart-row > .card { margin-top: 0; }
 
 /* ---------------- 资金流图：圆形节点样式 ---------------- */
 .gnode.circle {
